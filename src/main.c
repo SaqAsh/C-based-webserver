@@ -25,7 +25,6 @@ int respond_error(int socket_fd, int fd, const char *message) {
   }
 
   char response[256]; // These error responses are small, e.g. "500 Internal
-                      // Server Error"
   snprintf(response, sizeof(response), "HTTP/1.1 %s\r\n\r\n", message);
 
   write(socket_fd, response, strlen(response));
@@ -37,7 +36,7 @@ int respond_500(int socket_fd, int fd) {
   return respond_error(socket_fd, fd, "500 Internal Server Error");
 }
 
-const char *DEFAULT_FILE = "index.html";
+const char *DEFAULT_FILE = "frontend/index.html";
 
 char *to_path(char *req) {
   char *start = req;
@@ -98,8 +97,19 @@ char *to_path(char *req) {
     end[0] = '\0';
   }
 
-  // Skip the leading '/'
-  return start + 1;
+  char *path = start + 1;
+
+  const char *prefix = "frontend/";
+  size_t needed = strlen(prefix) + strlen(path) + 1;
+
+  char *full_path = malloc(needed);
+  if (!full_path) {
+    return NULL;
+  }
+
+  snprintf(full_path, needed, "%s%s", prefix, path);
+
+  return full_path;
 }
 
 // Macro to define a 4-char constant integer
@@ -116,7 +126,7 @@ char *to_path(char *req) {
 #define GIF FOURCHAR('g', 'i', 'f', 0)
 #define JS FOURCHAR('j', 's', 0, 0)
 
-size_t write_response_header(char ext[4], char *resp_str) {
+size_t write_response_header(char ext[4], char *resp_str, struct stat *stats) {
   char *content_type;
 
   switch (*(int *)ext) {
@@ -151,9 +161,13 @@ size_t write_response_header(char ext[4], char *resp_str) {
     content_type = "application/octet-stream";
     break;
   }
-
-  return sprintf(resp_str, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\n\r\n",
-                 content_type);
+  return sprintf(resp_str,
+                 "HTTP/1.1 200 OK\r\n"
+                 "Content-Type: %s\r\n"
+                 "Cache-Control: public, max-age=3600\r\n"
+                 "ETag: \"%ld\"\r\n"
+                 "\r\n",
+                 content_type, stats->st_mtime);
 }
 
 int handle_req(char *request, int socket_fd) {
@@ -167,8 +181,10 @@ int handle_req(char *request, int socket_fd) {
 
   if (fd == -1) {
     if (errno == ENOENT) {
+      free(path);
       return respond_error(socket_fd, fd, "404 Not Found");
     } else {
+      free(path);
       return respond_500(socket_fd, fd);
     }
   }
@@ -178,6 +194,7 @@ int handle_req(char *request, int socket_fd) {
   // Populate the `stats` struct with the file's metadata
   // If it fails (even though the file was open), respond with a 500 error.
   if (fstat(fd, &stats) == -1) {
+    free(path);
     return respond_500(socket_fd, fd);
   }
 
@@ -200,7 +217,7 @@ int handle_req(char *request, int socket_fd) {
 
     char resp_str[1024]; // Our responses are short, e.g. "200
                          // OK\n\nContent-Type: text/css"
-    size_t resp_length = write_response_header(ext, resp_str);
+    size_t resp_length = write_response_header(ext, resp_str, &stats);
     ssize_t bytes_to_write = resp_length;
     ssize_t bytes_written = 0;
 
@@ -211,6 +228,7 @@ int handle_req(char *request, int socket_fd) {
       if (bytes_written == -1) {
         // If sending the 200 didn't succeed, the odds of 500 succeeding aren't
         // great!
+        free(path);
         return respond_500(socket_fd, fd);
       }
 
@@ -241,6 +259,8 @@ int handle_req(char *request, int socket_fd) {
       bytes_to_send -= bytes_sent;
     }
   }
+
+  free(path);
 
   close(fd);
 

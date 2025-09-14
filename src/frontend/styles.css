@@ -309,6 +309,25 @@ body {
   padding: 2rem;
   border-radius: 15px;
   border: 1px solid rgba(81, 175, 239, 0.2);
+  transition: all 0.3s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .skill-category:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 25px rgba(81, 175, 239, 0.4);
+    background: rgba(81, 175, 239, 0.15);
+    border-color: rgba(81, 175, 239, 0.4);
+  }
+}
+
+@media (hover: none) or (pointer: coarse) {
+  .skill-category:active {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 25px rgba(81, 175, 239, 0.4);
+    background: rgba(81, 175, 239, 0.15);
+    border-color: rgba(81, 175, 239, 0.4);
+  }
 }
 
 .skill-category h4 {

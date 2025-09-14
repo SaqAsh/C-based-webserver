@@ -36,7 +36,7 @@ int respond_500(int socket_fd, int fd) {
   return respond_error(socket_fd, fd, "500 Internal Server Error");
 }
 
-const char *DEFAULT_FILE = "frontend/index.html";
+const char *DEFAULT_FILE = "index.html";
 
 char *to_path(char *req) {
   char *start = req;
@@ -125,6 +125,7 @@ char *to_path(char *req) {
 #define PNG FOURCHAR('p', 'n', 'g', 0)
 #define GIF FOURCHAR('g', 'i', 'f', 0)
 #define JS FOURCHAR('j', 's', 0, 0)
+#define SVG FOURCHAR('s', 'v', 'g', 0)
 
 size_t write_response_header(char ext[4], char *resp_str, struct stat *stats) {
   char *content_type;
@@ -156,6 +157,9 @@ size_t write_response_header(char ext[4], char *resp_str, struct stat *stats) {
     break;
   case GIF:
     content_type = "image/gif";
+    break;
+  case SVG:
+    content_type = "image/svg+xml";
     break;
   default:
     content_type = "application/octet-stream";

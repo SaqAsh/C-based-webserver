@@ -473,6 +473,9 @@ body {
   color: var(--secondary);
   text-decoration: none;
   font-weight: 600;
+  word-break: break-all;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
 .contact-item a:hover {
